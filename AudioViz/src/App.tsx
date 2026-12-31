@@ -71,7 +71,7 @@ function App() {
     setIsPLaying(false);
   }
 
-  function handleModeChange(newMode: node) {
+  function handleModeChange() {
     const next = mode == 'bars' ? 'waveform' : 'bars';
     setMode(next);
     modeRef.current = next;
@@ -110,7 +110,7 @@ function App() {
         {isPlaying ? 'Pause' : 'Play'} 
 
         </button>
-        <button type="button" onClick={() => handleModeChange(mode)} disabled={!hasFile}>
+        <button type="button" onClick={handleModeChange} disabled={!hasFile}>
           {mode === 'bars' ? 'Waveform' : 'Bars'}
         </button>
 
