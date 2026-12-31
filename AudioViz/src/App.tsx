@@ -18,7 +18,7 @@ function App() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    const data = new Uint8Array(1024);
+    const data = new Uint8Array(8192/2);
     let frameId = 0;
 
     function resize(){
@@ -87,7 +87,7 @@ function App() {
       const analyzer = audioCTX.createAnalyser();
       source.connect(analyzer);
       analyzer.connect(audioCTX.destination);
-      analyzer.fftSize = 2048;
+      analyzer.fftSize = 8192;
       analyzerRef.current = analyzer;
     }
 

@@ -5,15 +5,15 @@ export function drawBars(
     height: number,
 ) {
     const barCount = 64;
-    const pinsPerBar = Math.floor(dataArray.length / barCount);
     const Barwidth = width / barCount;
-
     for (let i = 0; i < barCount; i++) {
         let sum = 0;
-        for (let j = 0; j < pinsPerBar; j++) {
-            sum += dataArray[i * pinsPerBar + j];
+        const start = Math.floor(4 * Math.pow(dataArray.length / 4, i / barCount));
+        const end = Math.max(Math.floor(4 * Math.pow(dataArray.length / 4, (i + 1) / barCount)), start + 1);
+        for (let j = start; j < end; j++) {
+            sum += dataArray[j];
         }
-        const barHeight = (sum / pinsPerBar) / 255 * height;
+        const barHeight = (sum / (end - start)) / 255 * height;
 
         ctx.fillStyle = `hsl(${(i / barCount) * 360}, 100%, 50%)`;
         ctx.fillRect(i * Barwidth, height - barHeight, Barwidth, barHeight);
