@@ -1,8 +1,14 @@
 import { useRef, useEffect, useState, type ChangeEvent } from 'react';
+import { drawBars, drawWaveform } from './visuals';
+
+type node = 'bars' | 'waveform';
 
 function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
+  const analyzerRef = useRef<AnalyserNode | null>(null);
+  const modeRef = useRef<node>('bars');
+  const [mode, setMode] = useState<node>('bars');
   const [hasFile, setHasFile] = useState(false);
   const [isPlaying, setIsPLaying] = useState(false);
 
@@ -12,27 +18,46 @@ function App() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    function draw() {
+    const data = new Uint8Array(1024);
+    let frameId = 0;
+
+    function resize(){
       if (!canvas || !ctx) return;
-
-      // The size the canvas has on the page, set by the CSS
-      const width = canvas.clientWidth;
-      const height = canvas.clientHeight;
       const dpr = window.devicePixelRatio || 1;
-
-      // Changing the size resets the context, so size first, then transform, then draw
-      canvas.width = Math.floor(width * dpr);
-      canvas.height = Math.floor(height * dpr);
+      canvas.width = Math.floor(canvas.clientWidth * dpr)
+      canvas.height = Math.floor(canvas.clientHeight * dpr)
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-      // Blank background
-      ctx.fillStyle = 'black';
-      ctx.fillRect(0, 0, width, height);
     }
 
-    draw();
-    window.addEventListener('resize', draw);
-    return () => window.removeEventListener('resize', draw);
+    function frame() {
+      if (!canvas || !ctx) return;
+        const width = canvas.clientWidth;
+        const height = canvas.clientHeight;
+
+        ctx.fillStyle = 'black';
+        ctx.fillRect(0, 0, width, height);
+
+        const analyzer = analyzerRef.current;
+        if (analyzer) {
+          if (modeRef.current === 'bars') {
+            analyzer.getByteFrequencyData(data);
+            drawBars(ctx, data, width, height);
+          } else {
+            analyzer.getByteTimeDomainData(data);
+            drawWaveform(ctx, data, width, height);
+          }
+        }
+        
+        frameId = requestAnimationFrame(frame);
+    }
+  
+    resize();
+    frame();
+    window.addEventListener('resize', resize);
+    return () => {
+      window.removeEventListener('resize', resize);
+      cancelAnimationFrame(frameId);
+    }
   }, []);
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
@@ -45,9 +70,26 @@ function App() {
     setHasFile(true);
     setIsPLaying(false);
   }
+
+  function handleModeChange(newMode: node) {
+    const next = mode == 'bars' ? 'waveform' : 'bars';
+    setMode(next);
+    modeRef.current = next;
+  }
+
   function handlePlayPause() {
     const audio = audioRef.current;
     if (!audio) return;
+
+    if (!analyzerRef.current) {
+      const audioCTX = new AudioContext();
+      const source = audioCTX.createMediaElementSource(audio);
+      const analyzer = audioCTX.createAnalyser();
+      source.connect(analyzer);
+      analyzer.connect(audioCTX.destination);
+      analyzer.fftSize = 2048;
+      analyzerRef.current = analyzer;
+    }
 
     if (audio.paused){
       audio.play().catch((error) => {console.error('Error playing audio:', error)});
@@ -68,6 +110,10 @@ function App() {
         {isPlaying ? 'Pause' : 'Play'} 
 
         </button>
+        <button type="button" onClick={() => handleModeChange(mode)} disabled={!hasFile}>
+          {mode === 'bars' ? 'Waveform' : 'Bars'}
+        </button>
+
         <audio
         ref = {audioRef}
         onPlay={() => setIsPLaying(true)}
